@@ -5,7 +5,21 @@ import type { Query } from '@actual-app/core/shared/query';
 export type BudgetKind = 'envelope' | 'tracking';
 export type AmountKind = 'income' | 'expense';
 
-export type MonthTotalRow = number | null;
+/**
+ * A `calculate` query resolves to a *bare scalar* — see the `queryState.calculation`
+ * branch of `loot-core/src/server/aql/exec.ts`, which returns `row[k] || 0` or
+ * `null` — while `useQuery` types every result as an array. Normalize both
+ * shapes so no card can ever render `undefined`.
+ */
+export function calculatedTotal(data: unknown): number {
+  if (typeof data === 'number') {
+    return data;
+  }
+  if (Array.isArray(data) && typeof data[0] === 'number') {
+    return data[0];
+  }
+  return 0;
+}
 
 export type CategoryBreakdownRow = {
   category: string | null;
@@ -22,6 +36,11 @@ export type ResponsibilityRow = {
   id: string;
   amount: number;
   notes: string | null;
+};
+
+export type PayeeBreakdownRow = {
+  payee: string | null;
+  amount: number;
 };
 
 /**
@@ -115,4 +134,19 @@ export function responsibilityRowsQuery(month: string): Query {
   return familyTransactionsQuery(start, end)
     .filter({ amount: { $lt: 0 } })
     .select(['id', 'amount', 'notes']);
+}
+
+/**
+ * Expenses of a date range grouped by payee name. Only the assistant's
+ * `masked-payees` and `full-context` modes read this; the default
+ * `aggregated` mode never calls it.
+ */
+export function payeeBreakdownQuery(start: string, end: string): Query {
+  return familyTransactionsQuery(start, end)
+    .filter({ amount: { $lt: 0 } })
+    .groupBy({ $id: '$payee' })
+    .select([
+      { payee: { $id: '$payee.name' } },
+      { amount: { $sum: '$amount' } },
+    ]);
 }

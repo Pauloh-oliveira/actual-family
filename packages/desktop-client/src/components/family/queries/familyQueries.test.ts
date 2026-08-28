@@ -2,9 +2,9 @@ import {
   budgetedTotalQuery,
   categoryBreakdownQuery,
   familyTransactionsQuery,
+  monthlyTrendQuery,
   monthRange,
   monthTotalQuery,
-  monthlyTrendQuery,
   responsibilityRowsQuery,
 } from './familyQueries';
 
@@ -55,7 +55,10 @@ describe('monthTotalQuery', () => {
   });
 
   test('keeps the shared transfer and off-budget guards', () => {
-    const serialized = monthTotalQuery('2026-08', 'expense').serializeAsString();
+    const serialized = monthTotalQuery(
+      '2026-08',
+      'expense',
+    ).serializeAsString();
     expect(serialized).toContain('transfer_acct');
     expect(serialized).toContain('offbudget');
   });
@@ -94,8 +97,10 @@ describe('monthlyTrendQuery', () => {
 
   test('groups by month', () => {
     expect(
-      JSON.stringify(monthlyTrendQuery('2026-03', '2026-08', 'income').serialize()
-        .groupExpressions),
+      JSON.stringify(
+        monthlyTrendQuery('2026-03', '2026-08', 'income').serialize()
+          .groupExpressions,
+      ),
     ).toContain('$month');
   });
 });

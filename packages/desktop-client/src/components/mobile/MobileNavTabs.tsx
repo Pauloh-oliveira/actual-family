@@ -9,10 +9,12 @@ import {
   SvgAdd,
   SvgCog,
   SvgCreditCard,
+  SvgLightBulb,
   SvgPiggyBank,
   SvgReports,
   SvgStoreFront,
   SvgTuning,
+  SvgUserGroup,
   SvgWallet,
 } from '@actual-app/components/icons/v1';
 import { SvgCalendar3 } from '@actual-app/components/icons/v2';
@@ -93,6 +95,18 @@ export function MobileNavTabs() {
   );
 
   const navTabs = [
+    {
+      name: t('Família'),
+      path: '/family',
+      style: navTabStyle,
+      Icon: SvgUserGroup,
+    },
+    {
+      name: t('Assistente'),
+      path: '/assistant',
+      style: navTabStyle,
+      Icon: SvgLightBulb,
+    },
     {
       name: t('Budget'),
       path: '/budget',

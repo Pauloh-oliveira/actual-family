@@ -1,8 +1,4 @@
-import {
-  budgetUtilization,
-  savingsRate,
-  topCategories,
-} from './familyMetrics';
+import { budgetUtilization, savingsRate, topCategories } from './familyMetrics';
 import type { CategoryBreakdownRow } from './familyQueries';
 
 const CATEGORIES = [
@@ -116,6 +112,8 @@ describe('topCategories', () => {
   });
 
   test('share is zero instead of NaN when the month has no expenses', () => {
-    expect(topCategories([row('cat-food', 0)], [], CATEGORIES)[0].share).toBe(0);
+    expect(topCategories([row('cat-food', 0)], [], CATEGORIES)[0].share).toBe(
+      0,
+    );
   });
 });

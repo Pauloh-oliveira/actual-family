@@ -7,10 +7,12 @@ import {
   SvgCheveronRight,
   SvgCog,
   SvgCreditCard,
+  SvgLightBulb,
   SvgReports,
   SvgStoreFront,
   SvgTag,
   SvgTuning,
+  SvgUserGroup,
   SvgWallet,
 } from '@actual-app/components/icons/v1';
 import { SvgCalendar3 } from '@actual-app/components/icons/v2';
@@ -48,6 +50,8 @@ export function PrimaryButtons() {
 
   return (
     <View data-testid="sidebar-primary-buttons" style={{ flexShrink: 0 }}>
+      <Item title={t('Visão Familiar')} Icon={SvgUserGroup} to="/family" />
+      <Item title={t('Assistente')} Icon={SvgLightBulb} to="/assistant" />
       <Item title={t('Budget')} Icon={SvgWallet} to="/budget" />
       <Item title={t('Reports')} Icon={SvgReports} to="/reports" />
       <Item title={t('Schedules')} Icon={SvgCalendar3} to="/schedules" />

@@ -81,7 +81,14 @@ Decisões:
     `AssistantTeaserCard.tsx`, `queries/*`)
   - upstream tocados: `packages/desktop-client/src/components/FinancesApp.tsx`,
     `packages/desktop-client/src/components/sidebar/PrimaryButtons.tsx`,
-    `packages/desktop-client/src/components/mobile/MobileNavTabs.tsx`
+    `packages/desktop-client/src/components/mobile/MobileNavTabs.tsx`,
+    `packages/desktop-client/package.json` (uma entrada em `imports`:
+    `"#components/family/queries/*": "./src/components/family/queries/*.ts"`).
+    Essa entrada é obrigatória: a regra de lint `actual/prefer-subpath-imports`
+    proíbe importar `../queries/...` de dentro de `family/assistant/`, e o
+    coringa `#components/*` do upstream só resolve `.tsx`. Seguimos o mesmo
+    padrão que o upstream já usa para módulos `.ts` sob `components/`
+    (ex.: `#components/mobile/utils`, `#components/budget/util`).
 - **Objetivo**: página `/family` mobile-first com números determinísticos do
   mês (receitas, despesas, saldo, taxa de poupança, uso do orçamento,
   divisão por responsável, maiores categorias, tendência de 6 meses e
@@ -111,7 +118,7 @@ Decisões:
   - novos: `packages/desktop-client/src/components/family/assistant/`
     (`AssistantPage.tsx`, `gatewayClient.ts`, `useAssistantSettings.ts`,
     `buildContext.ts`), `custom-services/finance-ai-gateway/`
-  - upstream tocados: os três de "Visão Familiar" + `vite.config.mts`
+  - upstream tocados: os quatro de "Visão Familiar" + `vite.config.mts`
 - **Objetivo**: página `/assistant` que envia um contexto financeiro
   **agregado e anônimo** a um gateway próprio; a chave do provedor de IA
   nunca sai do container do gateway.

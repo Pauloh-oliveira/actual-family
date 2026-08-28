@@ -26,6 +26,8 @@ import { BankSyncStatus } from './BankSyncStatus';
 import { CommandBar } from './CommandBar';
 import { ContextMenu } from './ContextMenu';
 import { EnableBankingCallback } from './EnableBankingCallback';
+import { AssistantPage } from './family/assistant/AssistantPage';
+import { FamilyOverview } from './family/FamilyOverview';
 import { FeatureErrorFallback } from './FeatureErrorFallback';
 import { GlobalKeys } from './GlobalKeys';
 import { MobileBankSyncAccountEditPage } from './mobile/banksync/MobileBankSyncAccountEditPage';
@@ -256,6 +258,30 @@ export function FinancesApp() {
                     <Route path="/reports/*" element={<Reports />} />
 
                     <Route
+                      path="/family"
+                      element={
+                        <ErrorBoundary
+                          FallbackComponent={FeatureErrorFallback}
+                          resetKeys={[location.pathname]}
+                        >
+                          <FamilyOverview />
+                        </ErrorBoundary>
+                      }
+                    />
+
+                    <Route
+                      path="/assistant"
+                      element={
+                        <ErrorBoundary
+                          FallbackComponent={FeatureErrorFallback}
+                          resetKeys={[location.pathname]}
+                        >
+                          <AssistantPage />
+                        </ErrorBoundary>
+                      }
+                    />
+
+                    <Route
                       path="/budget"
                       element={
                         <ErrorBoundary
@@ -460,6 +486,8 @@ export function FinancesApp() {
                 </View>
 
                 <Routes>
+                  <Route path="/family" element={<MobileNavTabs />} />
+                  <Route path="/assistant" element={<MobileNavTabs />} />
                   <Route path="/budget" element={<MobileNavTabs />} />
                   <Route path="/accounts" element={<MobileNavTabs />} />
                   <Route path="/settings" element={<MobileNavTabs />} />

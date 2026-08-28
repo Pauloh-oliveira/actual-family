@@ -23,10 +23,7 @@ export const RESPONSIBLE_KEYS: ReadonlyArray<ResponsibleKey> = [
  * or at end of string, and a doubled `##` escapes it. Matching is case
  * sensitive, like tag identity everywhere else in Actual.
  */
-export function hasTag(
-  notes: string | null | undefined,
-  tag: string,
-): boolean {
+export function hasTag(notes: string | null | undefined, tag: string): boolean {
   if (!notes) {
     return false;
   }

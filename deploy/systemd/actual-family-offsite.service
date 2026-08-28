@@ -1,0 +1,11 @@
+[Unit]
+Description=actual-family: copia os backups da VPS para fora dela (regra 3-2-1)
+Documentation=file:///opt/actual-family/deploy/README.md
+After=network-online.target
+
+[Service]
+Type=oneshot
+# Ajuste o caminho se o repositório não estiver aqui.
+ExecStart=%h/Documents/konnect4plus/controle_gastos/actual-family/deploy/scripts/pull-offsite.sh
+Nice=10
+IOSchedulingClass=idle

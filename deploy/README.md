@@ -133,22 +133,49 @@ curl -s --max-time 5 http://169.58.2.244:5006/health
 
 ## 7. Backup
 
-Na VPS (host em `America/Sao_Paulo`):
+### Na VPS — `/etc/cron.d`, com o fuso fixado
 
-```
-10 3 * * * cd /opt/actual-family && ./deploy/scripts/backup.sh >> /var/log/actual-backup.log 2>&1
+**O host da VPS está em `Europe/Berlin`, não em `America/Sao_Paulo`.** Sem
+fixar o fuso, `10 3` seria 03:10 de Berlim — noite do dia anterior no Brasil.
+O `TZ=America/Sao_Paulo` dos containers não afeta o cron do host. Por isso o
+arquivo de cron traz `CRON_TZ`:
+
+```bash
+install -o root -g root -m 644 deploy/cron/actual-family /etc/cron.d/actual-family
 ```
 
-Para o container por poucos segundos (consistência do SQLite), tara o volume
-para `/var/backups/actual-family/` e religa — com `trap`, religa até se o tar
-falhar. Retenção: 7 diários, 4 semanais (cópia de domingo) e 6 mensais (cópia
-do dia 01); cada classe é podada isoladamente.
+Modo 644 e sem bit de execução: o cron **ignora** arquivos executáveis em
+`/etc/cron.d`. Não use `crontab -e` para isso.
 
-Na workstation:
+O script para o container por poucos segundos (consistência do SQLite), tara o
+volume para `/var/backups/actual-family/` e religa — com `trap`, religa até se
+o tar falhar. Retenção: 7 diários, 4 semanais (cópia de domingo) e 6 mensais
+(cópia do dia 01); cada classe é podada isoladamente.
 
+### Na workstation — systemd user timer
+
+Esta workstation é Arch/CachyOS **sem cron instalado** (`cronie` ausente), mas
+já usa unidades de usuário do systemd. O equivalente fiel do `10 4 * * *`:
+
+```bash
+install -m 644 deploy/systemd/actual-family-offsite.{service,timer} \
+  ~/.config/systemd/user/
+systemctl --user daemon-reload
+systemctl --user enable --now actual-family-offsite.timer
+systemctl --user list-timers actual-family-offsite.timer
 ```
-10 4 * * * /caminho/para/actual-family/deploy/scripts/pull-offsite.sh >> ~/.local/state/actual-offsite.log 2>&1
+
+`Persistent=true` faz a cópia acontecer na próxima inicialização quando o
+horário passou com a máquina desligada — importante numa workstation. A saída
+vai para o journal:
+
+```bash
+journalctl --user -u actual-family-offsite.service -n 30
 ```
+
+O timer de usuário roda enquanto houver sessão do usuário. Para rodar mesmo
+sem login, habilite lingering (exige root):
+`sudo loginctl enable-linger pauloh`.
 
 Isso fecha a regra 3-2-1: volume de produção + `/var/backups` na VPS + cópia
 fora da VPS.
@@ -182,3 +209,37 @@ que receba `--force`.
 
 E2EE do budget está **desligada** no MVP. Se for ligada, o restore passará a
 exigir a senha de criptografia — registrar isso em `CUSTOMIZATIONS.md`.
+
+Ensaio já executado nesta VPS (imagem `04a5885`): o volume restaurado subiu em
+5007, `bootstrapped` continuou `true` e o login com a **mesma senha** devolveu
+**o mesmo token** que o bootstrap original — prova de que o `account.sqlite`
+voltou fiel. A produção em 5006 seguiu intacta durante todo o ensaio.
+
+---
+
+## 9. O que falta (depende de você)
+
+A stack está no ar na VPS, em loopback, com backup agendado e restore
+comprovado. Faltam três coisas que exigem credenciais/decisões suas:
+
+1. **Subdomínio + DNS.** Escolha o nome (ex.: `financas.cybermesh.dev`) e crie
+   o registro `A` → `169.58.2.244` no painel da Hostinger. O DNS de
+   `cybermesh.dev` está em `*.dns-parking.com` e **não tem wildcard**, então
+   cada subdomínio precisa do seu registro. Depois:
+   - trocar `finance.exemplo.com` pelo nome real em
+     `deploy/reverse-proxy/Caddyfile.example` e acrescentar o bloco ao fim de
+     `/root/hermes-deploy/caddy/Caddyfile`;
+   - `docker exec caddy caddy reload --config /etc/caddy/Caddyfile`;
+   - ajustar `APP_PUBLIC_URL` no `deploy/.env` da VPS;
+   - rodar `./deploy/scripts/healthcheck.sh`.
+2. **`OPENCODE_GO_API_KEY`.** Preencher em `deploy/.env` e
+   `docker compose -f deploy/docker-compose.prod.yml up -d ai-gateway`. Sem
+   ela o gateway responde `503 provider_unconfigured` e a UI mostra
+   "O gateway está sem chave de IA configurada." — tudo o mais funciona.
+3. **Token do assistente.** Já gerado no `.env` da VPS
+   (`grep AI_GATEWAY_TOKEN deploy/.env`). Cada pessoa cola esse valor uma vez
+   em Assistente → "Token do gateway" → "Salvar token".
+
+Opcional: publicar a imagem no GHCR exige um token com escopo `write:packages`
+(o token atual do `gh` tem apenas `gist`, `read:org`, `repo`, `workflow`). Sem
+isso a imagem existe só nesta VPS — reproduzível a partir da tag de SHA.

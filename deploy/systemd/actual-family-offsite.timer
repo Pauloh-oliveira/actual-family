@@ -1,0 +1,14 @@
+[Unit]
+Description=actual-family: dispara a cópia externa dos backups às 04:10
+
+[Timer]
+# 04:10 no horário local da workstation, 20 minutos depois do backup da VPS
+# (03:10 em America/Sao_Paulo).
+OnCalendar=*-*-* 04:10:00
+# A workstation é desligada com frequência; Persistent faz o timer rodar na
+# próxima inicialização quando o horário passou com a máquina fora do ar.
+Persistent=true
+RandomizedDelaySec=5m
+
+[Install]
+WantedBy=timers.target

@@ -23,10 +23,20 @@ services:
     restart: unless-stopped
     networks:
       - family
-    # Mesmo healthcheck do compose oficial: bate em GET /health e espera
-    # {"status":"UP"}.
+    # Healthcheck: GET /health e exige {"status":"UP"}.
+    #
+    # NÃO use `node scripts/health-check.js` (o healthcheck do compose oficial
+    # do Actual): esse script só existe nas imagens de
+    # `packages/sync-server/docker/`. O estágio `prod` do
+    # `sync-server.Dockerfile` copia apenas `build/`, `node_modules/` e
+    # `package.json`, então aquele comando falha com MODULE_NOT_FOUND e o
+    # container fica eternamente `unhealthy` mesmo com o app no ar.
+    # A imagem tem Node, então um one-liner com `fetch` basta — sem curl/wget.
     healthcheck:
-      test: ['CMD-SHELL', 'node scripts/health-check.js']
+      test:
+        - CMD-SHELL
+        - |
+          node -e "fetch('http://127.0.0.1:5006/health').then(async r => { const b = await r.json(); process.exit(r.ok && b.status === 'UP' ? 0 : 1); }).catch(() => process.exit(1))"
       interval: 60s
       timeout: 10s
       retries: 3

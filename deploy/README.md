@@ -222,16 +222,19 @@ voltou fiel. A produção em 5006 seguiu intacta durante todo o ensaio.
 A stack está no ar na VPS, em loopback, com backup agendado e restore
 comprovado. Faltam três coisas que exigem credenciais/decisões suas:
 
-1. **Subdomínio + DNS.** Escolha o nome (ex.: `financas.cybermesh.dev`) e crie
-   o registro `A` → `169.58.2.244` no painel da Hostinger. O DNS de
-   `cybermesh.dev` está em `*.dns-parking.com` e **não tem wildcard**, então
-   cada subdomínio precisa do seu registro. Depois:
-   - trocar `finance.exemplo.com` pelo nome real em
-     `deploy/reverse-proxy/Caddyfile.example` e acrescentar o bloco ao fim de
-     `/root/hermes-deploy/caddy/Caddyfile`;
-   - `docker exec caddy caddy reload --config /etc/caddy/Caddyfile`;
-   - ajustar `APP_PUBLIC_URL` no `deploy/.env` da VPS;
-   - rodar `./deploy/scripts/healthcheck.sh`.
+1. **DNS do subdomínio.** O bloco do Caddy para
+   `controle-financeiro.cybermesh.dev` **já está aplicado e validado** em
+   `/root/hermes-deploy/caddy/Caddyfile`, e `APP_PUBLIC_URL` já aponta para
+   ele. Falta só o registro na Hostinger (o DNS de `cybermesh.dev` está em
+   `*.dns-parking.com` e **não tem wildcard**):
+
+   | Tipo | Nome                  | Valor          | TTL     |
+   | ---- | --------------------- | -------------- | ------- |
+   | `A`  | `controle-financeiro` | `169.58.2.244` | `14400` |
+
+   O Caddy emite o TLS sozinho na primeira requisição depois que o nome
+   resolver. Conferir com `./deploy/scripts/healthcheck.sh`.
+
 2. **`OPENCODE_GO_API_KEY`.** Preencher em `deploy/.env` e
    `docker compose -f deploy/docker-compose.prod.yml up -d ai-gateway`. Sem
    ela o gateway responde `503 provider_unconfigured` e a UI mostra
@@ -239,6 +242,8 @@ comprovado. Faltam três coisas que exigem credenciais/decisões suas:
 3. **Token do assistente.** Já gerado no `.env` da VPS
    (`grep AI_GATEWAY_TOKEN deploy/.env`). Cada pessoa cola esse valor uma vez
    em Assistente → "Token do gateway" → "Salvar token".
+4. **Multiusuário (Paulo master + Thayane).** As variáveis já estão ligadas no
+   compose e vazias no `.env` — ver seção 10.
 
 Opcional: publicar a imagem no GHCR exige um token com escopo `write:packages`
 (o token atual do `gh` tem apenas `gist`, `read:org`, `repo`, `workflow`). Sem
@@ -267,3 +272,87 @@ rm -f /root/.actual-family-test-password
 
 Isso apaga os dados do servidor (hoje só o bootstrap, nenhum orçamento). O
 tarball em `/var/backups/actual-family/` continua lá de qualquer forma.
+
+---
+
+## 10. Multiusuário: Paulo Henrique (master) + Thayane
+
+Usuários separados **exigem OpenID**. Com senha compartilhada o servidor é
+single-user por construção: `multiuser` é derivado de
+`getActiveLoginMethod() === 'openid'` (`sync-server/src/app-account.js:54`).
+Escolhemos Google como provedor — nenhum container novo.
+
+### Pré-requisito
+
+O `redirect_uri` é público, então **o subdomínio precisa estar em HTTPS antes**
+(seção 9, item 1). Não dá para configurar o OIDC primeiro.
+
+### 1. OAuth client no Google Cloud
+
+`console.cloud.google.com` → **APIs & Services** → **Credentials** →
+**Create credentials** → **OAuth client ID**:
+
+| Campo                   | Valor                                                       |
+| ----------------------- | ----------------------------------------------------------- |
+| Application type        | Web application                                             |
+| Name                    | `actual-family`                                             |
+| Authorized redirect URI | `https://controle-financeiro.cybermesh.dev/openid/callback` |
+
+O caminho `/openid/callback` é fixo no código
+(`sync-server/src/accounts/openid.ts:91`) — tem de bater exatamente, sem barra
+no fim. Em **OAuth consent screen**, com o app em _Testing_, adicione os dois
+e-mails como _Test users_.
+
+### 2. `.env` da VPS
+
+```ini
+ACTUAL_LOGIN_METHOD=openid
+ACTUAL_ALLOWED_LOGIN_METHODS=openid
+ACTUAL_OPENID_DISCOVERY_URL=https://accounts.google.com
+ACTUAL_OPENID_CLIENT_ID=<client id>
+ACTUAL_OPENID_CLIENT_SECRET=<client secret>
+ACTUAL_OPENID_SERVER_HOSTNAME=https://controle-financeiro.cybermesh.dev
+ACTUAL_USER_CREATION_MODE=manual
+```
+
+`ACTUAL_OPENID_DISCOVERY_URL` aceita o issuer puro: o código o converte em
+`issuer` e chama `Issuer.discover`, que resolve o
+`.well-known/openid-configuration`. Depois:
+
+```bash
+docker compose -f deploy/docker-compose.prod.yml up -d actual
+docker compose -f deploy/docker-compose.prod.yml logs actual --tail 20 | grep -i openid
+curl -fsS http://127.0.0.1:5006/account/needs-bootstrap   # multiuser deve virar true
+```
+
+O servidor bootstrapa o OpenID sozinho no boot quando `discoveryURL` não está
+vazio (`app.ts:202`) — não há chamada manual de API.
+
+### 3. Ordem dos logins (importa)
+
+**Paulo Henrique entra primeiro.** O primeiro login OpenID recebe
+`owner=1, role=ADMIN` e herda os orçamentos que estavam no usuário de senha,
+via `transferAllFilesFromUser` (`openid.ts:263-283`). Se Thayane entrasse
+antes, ela viraria a dona.
+
+Depois, Paulo cadastra Thayane: **Admin → User Directory → Add user**, usando
+o e-mail Google dela; e concede acesso ao orçamento em
+**Settings → Budget → Permissions** (role `BASIC` já permite lançar e
+consultar). Com `ACTUAL_USER_CREATION_MODE=manual`, nenhuma conta Google não
+cadastrada consegue entrar — é o comportamento que queremos.
+
+### 4. Assistente de IA
+
+Independe do login: cada pessoa cola o `AI_GATEWAY_TOKEN` uma vez em
+**Assistente → Token do gateway → Salvar token** (fica no `localStorage` do
+navegador dela). O rate limit do gateway é por token, então as duas
+compartilham a cota de `AI_GATEWAY_RATE_LIMIT` requisições/hora.
+
+### Break-glass
+
+Se o Google ficar inacessível, volte a permitir senha sem perder os usuários:
+
+```bash
+sed -i 's/^ACTUAL_ALLOWED_LOGIN_METHODS=.*/ACTUAL_ALLOWED_LOGIN_METHODS=openid,password/' deploy/.env
+docker compose -f deploy/docker-compose.prod.yml up -d actual
+```

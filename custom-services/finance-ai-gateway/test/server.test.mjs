@@ -78,7 +78,7 @@ function okChatStub() {
     );
 }
 
-test('GET /health needs no token', async () => {
+void test('GET /health needs no token', async () => {
   process.env.AI_MODEL = 'glm-5.3-flash';
   await withServer(async ({ request }) => {
     const res = await request('/health');
@@ -91,7 +91,7 @@ test('GET /health needs no token', async () => {
   });
 });
 
-test('a missing or wrong token is rejected with 401', async () => {
+void test('a missing or wrong token is rejected with 401', async () => {
   process.env.AI_GATEWAY_TOKEN = 'dev';
   process.env.OPENCODE_GO_API_KEY = 'key';
   await withServer(async ({ request }) => {
@@ -102,14 +102,14 @@ test('a missing or wrong token is rejected with 401', async () => {
   });
 });
 
-test('an unset gateway token rejects every request', async () => {
+void test('an unset gateway token rejects every request', async () => {
   process.env.OPENCODE_GO_API_KEY = 'key';
   await withServer(async ({ request }) => {
     assert.equal((await post(request, { token: 'anything' })).status, 401);
   });
 });
 
-test('a missing provider key answers 503 provider_unconfigured', async () => {
+void test('a missing provider key answers 503 provider_unconfigured', async () => {
   process.env.AI_GATEWAY_TOKEN = 'dev';
   await withServer(async ({ request }) => {
     const res = await post(request);
@@ -118,7 +118,7 @@ test('a missing provider key answers 503 provider_unconfigured', async () => {
   });
 });
 
-test('a context above the byte limit answers 413', async () => {
+void test('a context above the byte limit answers 413', async () => {
   process.env.AI_GATEWAY_TOKEN = 'dev';
   process.env.OPENCODE_GO_API_KEY = 'key';
   process.env.AI_MAX_CONTEXT_BYTES = '100';
@@ -131,7 +131,7 @@ test('a context above the byte limit answers 413', async () => {
   });
 });
 
-test('the request past the hourly limit answers 429 with retryAfterSeconds', async () => {
+void test('the request past the hourly limit answers 429 with retryAfterSeconds', async () => {
   process.env.AI_GATEWAY_TOKEN = 'dev';
   process.env.OPENCODE_GO_API_KEY = 'key';
   process.env.AI_GATEWAY_RATE_LIMIT = '30';
@@ -151,7 +151,7 @@ test('the request past the hourly limit answers 429 with retryAfterSeconds', asy
   });
 });
 
-test('a provider that never answers times out with 504', async () => {
+void test('a provider that never answers times out with 504', async () => {
   process.env.AI_GATEWAY_TOKEN = 'dev';
   process.env.OPENCODE_GO_API_KEY = 'key';
   process.env.AI_REQUEST_TIMEOUT_MS = '50';
@@ -169,7 +169,7 @@ test('a provider that never answers times out with 504', async () => {
   });
 });
 
-test('a provider 500 answers 502 provider_error', async () => {
+void test('a provider 500 answers 502 provider_error', async () => {
   process.env.AI_GATEWAY_TOKEN = 'dev';
   process.env.OPENCODE_GO_API_KEY = 'key';
   globalThis.fetch = async () => new Response('boom', { status: 500 });
@@ -183,7 +183,7 @@ test('a provider 500 answers 502 provider_error', async () => {
   });
 });
 
-test('an empty provider answer answers 502 provider_error', async () => {
+void test('an empty provider answer answers 502 provider_error', async () => {
   process.env.AI_GATEWAY_TOKEN = 'dev';
   process.env.OPENCODE_GO_API_KEY = 'key';
   globalThis.fetch = async () =>
@@ -202,7 +202,7 @@ test('an empty provider answer answers 502 provider_error', async () => {
   });
 });
 
-test('the happy path returns answer, model and usage', async () => {
+void test('the happy path returns answer, model and usage', async () => {
   process.env.AI_GATEWAY_TOKEN = 'dev';
   process.env.OPENCODE_GO_API_KEY = 'key';
   process.env.AI_MODEL = 'glm-5.3-flash';
@@ -248,7 +248,7 @@ test('the happy path returns answer, model and usage', async () => {
   });
 });
 
-test('anthropic-messages sends the system prompt outside the message list', async () => {
+void test('anthropic-messages sends the system prompt outside the message list', async () => {
   process.env.AI_GATEWAY_TOKEN = 'dev';
   process.env.OPENCODE_GO_API_KEY = 'key';
   process.env.AI_PROTOCOL = 'anthropic-messages';
@@ -283,7 +283,7 @@ test('anthropic-messages sends the system prompt outside the message list', asyn
   });
 });
 
-test('malformed and invalid bodies answer 400', async () => {
+void test('malformed and invalid bodies answer 400', async () => {
   process.env.AI_GATEWAY_TOKEN = 'dev';
   process.env.OPENCODE_GO_API_KEY = 'key';
 
@@ -315,7 +315,7 @@ test('malformed and invalid bodies answer 400', async () => {
   });
 });
 
-test('an unknown route answers 404', async () => {
+void test('an unknown route answers 404', async () => {
   await withServer(async ({ request }) => {
     const res = await request('/nope');
     assert.equal(res.status, 404);

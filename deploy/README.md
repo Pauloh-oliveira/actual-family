@@ -47,12 +47,12 @@ chmod 600 deploy/.env
 
 Preencher obrigatoriamente:
 
-| Variável | Valor |
-|---|---|
-| `IMAGE_TAG` | o `$SHA` do passo 1 |
-| `APP_PUBLIC_URL` | `https://<subdominio-real>` |
-| `AI_GATEWAY_TOKEN` | `openssl rand -hex 24` — segredo compartilhado entre as duas pessoas |
-| `OPENCODE_GO_API_KEY` | chave do OpenCode Go; nunca sai do container do gateway |
+| Variável              | Valor                                                                |
+| --------------------- | -------------------------------------------------------------------- |
+| `IMAGE_TAG`           | o `$SHA` do passo 1                                                  |
+| `APP_PUBLIC_URL`      | `https://<subdominio-real>`                                          |
+| `AI_GATEWAY_TOKEN`    | `openssl rand -hex 24` — segredo compartilhado entre as duas pessoas |
+| `OPENCODE_GO_API_KEY` | chave do OpenCode Go; nunca sai do container do gateway              |
 
 ## 3. Subir a stack
 

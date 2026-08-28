@@ -319,6 +319,16 @@ export default defineConfig(async ({ mode, command }) => {
       host: true,
       headers: devHeaders,
       port: +env.PORT || 5173,
+      // actual-family: the client only ever knows the relative `/custom-api`
+      // path. In production the reverse proxy performs the same mapping, so no
+      // gateway configuration ends up in the bundle.
+      proxy: {
+        '/custom-api': {
+          target: 'http://localhost:3100',
+          changeOrigin: false,
+          rewrite: (p: string) => p.replace(/^\/custom-api/, ''),
+        },
+      },
       open: env.BROWSER
         ? ['chrome', 'firefox', 'edge', 'browser', 'browserPrivate'].includes(
             env.BROWSER,

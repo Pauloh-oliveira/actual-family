@@ -116,3 +116,11 @@ storybook-static
 .actualrc.yaml
 .actualrc.yml
 actual.config.js
+
+# actual-family
+.env
+.env.*
+!.env.example
+deploy/data/
+deploy/backups/
+custom-services/**/tmp/

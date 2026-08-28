@@ -243,3 +243,27 @@ comprovado. Faltam três coisas que exigem credenciais/decisões suas:
 Opcional: publicar a imagem no GHCR exige um token com escopo `write:packages`
 (o token atual do `gh` tem apenas `gist`, `read:org`, `repo`, `workflow`). Sem
 isso a imagem existe só nesta VPS — reproduzível a partir da tag de SHA.
+
+### Senha do servidor
+
+O servidor **já está com bootstrap feito** (foi assim que o ensaio de restore
+comprovou que o `account.sqlite` volta fiel). A senha aleatória usada está em
+`/root/.actual-family-test-password` na VPS:
+
+```bash
+ssh -i ~/.ssh/contabo_hermes root@169.58.2.244 cat /root/.actual-family-test-password
+```
+
+Troque-a no primeiro acesso (Settings → Server → Change password) e apague o
+arquivo. Se preferir começar do zero, com a senha escolhida por você:
+
+```bash
+cd /opt/actual-family
+docker compose -f deploy/docker-compose.prod.yml down
+docker volume rm actual-family_actual-data
+docker compose -f deploy/docker-compose.prod.yml up -d
+rm -f /root/.actual-family-test-password
+```
+
+Isso apaga os dados do servidor (hoje só o bootstrap, nenhum orçamento). O
+tarball em `/var/backups/actual-family/` continua lá de qualquer forma.

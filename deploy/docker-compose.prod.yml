@@ -20,6 +20,25 @@ services:
     environment:
       ACTUAL_TRUSTED_PROXIES: ${TRUSTED_PROXIES}
       TZ: America/Sao_Paulo
+      # --- Multiusuário via OpenID -------------------------------------
+      #
+      # Dois usuários de verdade (Paulo = OWNER/ADMIN, Thayane = BASIC) só
+      # existem com `openid`: `multiuser` é derivado de
+      # `getActiveLoginMethod() === 'openid'` em `app-account.js`.
+      #
+      # Enquanto ACTUAL_OPENID_CLIENT_ID estiver vazio, mantenha
+      # ACTUAL_LOGIN_METHOD=password — daí o default abaixo. O servidor só
+      # tenta bootstrapar o OpenID no boot quando `discoveryURL` não é vazio
+      # (`app.ts`), então variáveis vazias são inofensivas.
+      ACTUAL_LOGIN_METHOD: ${ACTUAL_LOGIN_METHOD:-password}
+      ACTUAL_ALLOWED_LOGIN_METHODS: ${ACTUAL_ALLOWED_LOGIN_METHODS:-password}
+      ACTUAL_OPENID_DISCOVERY_URL: ${ACTUAL_OPENID_DISCOVERY_URL:-}
+      ACTUAL_OPENID_CLIENT_ID: ${ACTUAL_OPENID_CLIENT_ID:-}
+      ACTUAL_OPENID_CLIENT_SECRET: ${ACTUAL_OPENID_CLIENT_SECRET:-}
+      ACTUAL_OPENID_SERVER_HOSTNAME: ${ACTUAL_OPENID_SERVER_HOSTNAME:-}
+      # `manual`: só quem o OWNER cadastrar no User Directory entra. Com
+      # `login`, qualquer conta Google válida viraria usuária — não queremos.
+      ACTUAL_USER_CREATION_MODE: ${ACTUAL_USER_CREATION_MODE:-manual}
     restart: unless-stopped
     networks:
       - family

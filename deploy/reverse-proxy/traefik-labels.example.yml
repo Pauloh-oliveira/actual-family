@@ -1,0 +1,57 @@
+# Ramo alternativo: Traefik.
+#
+# Use se a VPS estiver servindo 80/443 com Traefik em Docker. Acrescente estes
+# `labels` aos serviços correspondentes em deploy/docker-compose.prod.yml e
+# ponha os dois containers na mesma rede que o Traefik observa.
+#
+# Neste ramo os containers NÃO precisam publicar portas: o Traefik fala com
+# eles pela rede do Docker, então remova os blocos `ports` do compose.
+#
+# Troque finance.exemplo.com pelo subdomínio real e `web`/`websecure` pelos
+# nomes reais dos entrypoints.
+#
+# Sobre COOP/COEP: o sync-server do Actual já envia os três headers e o Traefik
+# repassa headers do upstream sem duplicar. NÃO adicione um middleware de
+# headers para COOP/COEP — duplicá-los quebra o app com
+# `SharedArrayBufferMissing`.
+
+services:
+  actual:
+    labels:
+      - 'traefik.enable=true'
+      - 'traefik.docker.network=family'
+
+      # Aplicação
+      - 'traefik.http.routers.actual-family.rule=Host(`finance.exemplo.com`)'
+      - 'traefik.http.routers.actual-family.entrypoints=websecure'
+      - 'traefik.http.routers.actual-family.tls.certresolver=letsencrypt'
+      - 'traefik.http.services.actual-family.loadbalancer.server.port=5006'
+
+      # HTTP -> HTTPS
+      - 'traefik.http.routers.actual-family-http.rule=Host(`finance.exemplo.com`)'
+      - 'traefik.http.routers.actual-family-http.entrypoints=web'
+      - 'traefik.http.routers.actual-family-http.middlewares=actual-family-https'
+      - 'traefik.http.middlewares.actual-family-https.redirectscheme.scheme=https'
+      - 'traefik.http.middlewares.actual-family-https.redirectscheme.permanent=true'
+
+  ai-gateway:
+    labels:
+      - 'traefik.enable=true'
+      - 'traefik.docker.network=family'
+
+      # Prioridade maior que a do router da aplicação, para que /custom-api
+      # não caia no Host() genérico.
+      - 'traefik.http.routers.family-api.rule=Host(`finance.exemplo.com`) && PathPrefix(`/custom-api`)'
+      - 'traefik.http.routers.family-api.priority=100'
+      - 'traefik.http.routers.family-api.entrypoints=websecure'
+      - 'traefik.http.routers.family-api.tls.certresolver=letsencrypt'
+      - 'traefik.http.routers.family-api.middlewares=family-api-strip,family-api-ratelimit'
+      - 'traefik.http.services.family-api.loadbalancer.server.port=3100'
+
+      # Remove o prefixo antes de encaminhar.
+      - 'traefik.http.middlewares.family-api-strip.stripprefix.prefixes=/custom-api'
+
+      # 10 req/min por IP (average é por segundo: 10/60 ≈ 0.1667).
+      - 'traefik.http.middlewares.family-api-ratelimit.ratelimit.average=10'
+      - 'traefik.http.middlewares.family-api-ratelimit.ratelimit.period=1m'
+      - 'traefik.http.middlewares.family-api-ratelimit.ratelimit.burst=5'

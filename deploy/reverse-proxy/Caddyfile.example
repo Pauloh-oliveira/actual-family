@@ -1,0 +1,66 @@
+# Bloco de site do actual-family para Caddy 2.
+#
+# Este é o ramo usado em produção: a VPS já atende 80/443 com um container
+# `caddy:2-alpine` em `network_mode: host`, cujo Caddyfile é um bind mount de
+# /root/hermes-deploy/caddy/Caddyfile. Acrescente este bloco ao fim daquele
+# arquivo e recarregue:
+#
+#   docker exec caddy caddy reload --config /etc/caddy/Caddyfile
+#
+# Como o Caddy está na rede do host, os upstreams são sempre 127.0.0.1 — ele
+# não resolve nomes de serviço do compose. Por isso os dois containers
+# publicam em loopback (ver deploy/docker-compose.prod.yml).
+#
+# Troque finance.exemplo.com pelo subdomínio real. HTTPS é automático (ACME);
+# não há nada a configurar para TLS nem redirect HTTP→HTTPS — o Caddy já faz
+# os dois.
+
+finance.exemplo.com {
+	encode gzip
+
+	# IMPORTANTE: não acrescente Cross-Origin-Opener-Policy,
+	# Cross-Origin-Embedder-Policy nem Origin-Agent-Cluster aqui.
+	#
+	# O sync-server do Actual já envia os três. O Caddy repassa headers do
+	# upstream sem duplicar, então o app funciona como está. Duplicar esses
+	# headers quebra o app com `SharedArrayBufferMissing` — ver
+	# packages/docs/docs/config/reverse-proxies.md.
+
+	# Gateway de IA. `handle_path` remove o prefixo /custom-api antes de
+	# encaminhar, que é exatamente o contrato que o cliente espera.
+	handle_path /custom-api/* {
+		# Rate limit por IP:
+		#
+		# O `caddy:2-alpine` padrão NÃO tem a diretiva `rate_limit` (ela vem do
+		# módulo caddy-ratelimit, que exige uma imagem construída com xcaddy).
+		# Deixar a diretiva aqui descomentada faria o Caddy recusar TODO o
+		# Caddyfile e derrubar os outros sites da VPS.
+		#
+		# O gateway já limita por conta própria (AI_GATEWAY_RATE_LIMIT=30 por
+		# hora, por token), que é bem mais restritivo que 10/min. Se quiser o
+		# limite também na borda, construa uma imagem com o módulo:
+		#
+		#   FROM caddy:2-builder AS builder
+		#   RUN xcaddy build --with github.com/mholt/caddy-ratelimit
+		#   FROM caddy:2-alpine
+		#   COPY --from=builder /usr/bin/caddy /usr/bin/caddy
+		#
+		# e então habilite:
+		#
+		# rate_limit {
+		# 	zone custom_api {
+		# 		key    {remote_host}
+		# 		events 10
+		# 		window 1m
+		# 	}
+		# }
+
+		reverse_proxy 127.0.0.1:3100
+	}
+
+	# Aplicação. O Caddy não impõe limite de corpo por padrão, então importar
+	# um arquivo grande de orçamento funciona sem configuração extra.
+	handle {
+		reverse_proxy 127.0.0.1:5006
+	}
+}

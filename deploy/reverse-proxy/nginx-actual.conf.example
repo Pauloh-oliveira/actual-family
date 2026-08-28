@@ -1,0 +1,70 @@
+# Bloco de site do actual-family para nginx.
+#
+# Ramo alternativo: use este arquivo se a VPS estiver servindo 80/443 com
+# nginx em vez de Caddy. Coloque em /etc/nginx/sites-available/actual-family,
+# crie o symlink em sites-enabled, e recarregue com `nginx -t && nginx -s reload`.
+#
+# TLS: emita o certificado com `certbot --nginx -d finance.exemplo.com`; ele
+# preenche as diretivas ssl_* e o redirect 80 -> 443.
+#
+# Troque finance.exemplo.com pelo subdomínio real.
+
+# Rate limit de 10 req/min por IP para o gateway de IA. Precisa ficar no
+# contexto http{} — normalmente em /etc/nginx/nginx.conf ou em conf.d/.
+#
+#   limit_req_zone $binary_remote_addr zone=custom_api:10m rate=10r/m;
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name finance.exemplo.com;
+
+    # HTTP -> HTTPS
+    return 301 https://$host$request_uri;
+}
+
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    http2 on;
+    server_name finance.exemplo.com;
+
+    # ssl_certificate     /etc/letsencrypt/live/finance.exemplo.com/fullchain.pem;
+    # ssl_certificate_key /etc/letsencrypt/live/finance.exemplo.com/privkey.pem;
+
+    # Import de orçamento pode ser grande; sem limite.
+    client_max_body_size 0;
+
+    # ORDEM OBRIGATÓRIA.
+    #
+    # O sync-server do Actual já envia COOP/COEP. Se o nginx acrescentar os
+    # seus por cima, o navegador recebe o header DUPLICADO e o app quebra com
+    # `SharedArrayBufferMissing`. Então primeiro escondemos o do upstream e só
+    # depois adicionamos o nosso — nunca o contrário.
+    # Ver packages/docs/docs/config/reverse-proxies.md.
+    proxy_hide_header Cross-Origin-Embedder-Policy;
+    proxy_hide_header Cross-Origin-Opener-Policy;
+    add_header Cross-Origin-Embedder-Policy "require-corp" always;
+    add_header Cross-Origin-Opener-Policy "same-origin" always;
+    add_header Origin-Agent-Cluster "?1" always;
+
+    # Gateway de IA. A barra final em proxy_pass remove o prefixo /custom-api/.
+    location /custom-api/ {
+        # limit_req zone=custom_api burst=5 nodelay;
+
+        proxy_pass http://127.0.0.1:3100/;
+        proxy_set_header Host              $host;
+        proxy_set_header X-Real-IP         $remote_addr;
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 60s;
+    }
+
+    location / {
+        proxy_pass http://127.0.0.1:5006;
+        proxy_set_header Host              $host;
+        proxy_set_header X-Real-IP         $remote_addr;
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}

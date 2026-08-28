@@ -1,0 +1,176 @@
+# Runbook de produção — actual-family
+
+VPS: `169.58.2.244` (Ubuntu 24.04, Docker + Compose já instalados).
+Diretório de deploy na VPS: `/opt/actual-family`.
+
+O domínio real **não** aparece neste repositório. Ele vive apenas em
+`APP_PUBLIC_URL`, dentro do `deploy/.env` da VPS, e no bloco de site do
+reverse proxy. Nos exemplos usamos `finance.exemplo.com`.
+
+---
+
+## 1. Imagem
+
+A imagem sai do `sync-server.Dockerfile` da **raiz** do repositório — é o
+único que compila o cliente web e o servidor num único `docker build`. Os
+Dockerfiles em `packages/sync-server/docker/` esperam um build prévio.
+
+A tag é sempre o SHA curto do commit. `latest` nunca é usada no compose: um
+deploy precisa ser reproduzível.
+
+```bash
+cd /opt/actual-family
+SHA=$(git rev-parse --short HEAD)
+docker build -f sync-server.Dockerfile \
+  -t "ghcr.io/pauloh-oliveira/actual-family:$SHA" .
+```
+
+Publicar no GHCR (opcional; exige um token com escopo `write:packages`, que o
+token atual do `gh` não tem):
+
+```bash
+gh auth token | docker login ghcr.io -u Pauloh-oliveira --password-stdin
+docker push "ghcr.io/pauloh-oliveira/actual-family:$SHA"
+```
+
+Sem o push, a imagem existe apenas nesta VPS. Isso funciona, mas perder a VPS
+significa reconstruir a partir do commit — que é justamente o que a tag de SHA
+garante ser possível.
+
+## 2. `.env`
+
+```bash
+cd /opt/actual-family
+cp deploy/.env.example deploy/.env
+chmod 600 deploy/.env
+```
+
+Preencher obrigatoriamente:
+
+| Variável | Valor |
+|---|---|
+| `IMAGE_TAG` | o `$SHA` do passo 1 |
+| `APP_PUBLIC_URL` | `https://<subdominio-real>` |
+| `AI_GATEWAY_TOKEN` | `openssl rand -hex 24` — segredo compartilhado entre as duas pessoas |
+| `OPENCODE_GO_API_KEY` | chave do OpenCode Go; nunca sai do container do gateway |
+
+## 3. Subir a stack
+
+```bash
+docker compose -f deploy/docker-compose.prod.yml up -d
+docker compose -f deploy/docker-compose.prod.yml ps
+curl -fsS http://127.0.0.1:5006/health          # {"status":"UP"}
+curl -fsS http://127.0.0.1:3100/health          # {"status":"ok",...}
+```
+
+Os dois containers publicam **somente em `127.0.0.1`**. Nada é exposto na
+internet sem passar pelo reverse proxy.
+
+## 4. Reverse proxy
+
+Descubra o que já atende 80/443 antes de mexer:
+
+```bash
+ss -tlnp | grep -E ':(80|443)\b'
+docker ps --format '{{.Names}} {{.Image}} {{.Ports}}'
+```
+
+Quatro ramos:
+
+- **Caddy** — é o caso desta VPS. Um container `caddy:2-alpine` em
+  `network_mode: host`, com o Caddyfile em bind mount de
+  `/root/hermes-deploy/caddy/Caddyfile`. Acrescente o bloco de
+  `deploy/reverse-proxy/Caddyfile.example` ao fim daquele arquivo e recarregue:
+  ```bash
+  docker exec caddy caddy reload --config /etc/caddy/Caddyfile
+  ```
+  Por estar na rede do host, o Caddy só alcança `127.0.0.1` — não resolve
+  nomes de serviço do compose. É por isso que o `ai-gateway` publica
+  `127.0.0.1:3100`.
+- **Nginx** — use `deploy/reverse-proxy/nginx-actual.conf.example`. Atenção à
+  ordem obrigatória `proxy_hide_header` **antes** de `add_header` para
+  COOP/COEP.
+- **Traefik** — use `deploy/reverse-proxy/traefik-labels.example.yml`. Nesse
+  ramo remova os blocos `ports` do compose: o Traefik fala pela rede Docker.
+- **Nada em 80/443** — instale o Caddy (TLS automático) e use o mesmo
+  Caddyfile de exemplo.
+
+Regras válidas em qualquer ramo:
+
+- `/` → `127.0.0.1:5006`
+- `/custom-api/*` → gateway, **com o prefixo removido**
+- HTTP → HTTPS
+- upload sem limite de tamanho
+- COOP/COEP/Origin-Agent-Cluster exatamente **uma vez** cada. O sync-server já
+  os envia; duplicar quebra o app com `SharedArrayBufferMissing`.
+
+## 5. DNS e firewall
+
+- Registro `A` do subdomínio → `169.58.2.244` (e `AAAA` se houver IPv6).
+  O DNS de `cybermesh.dev` está na Hostinger (`*.dns-parking.com`) e **não**
+  tem wildcard: cada subdomínio precisa do seu registro.
+- `ufw` já libera apenas 22/80/443 (+22000 do Syncthing). Não abrir 5006 nem
+  3100 — ambos ficam em loopback.
+
+## 6. Verificação
+
+```bash
+set -a; . deploy/.env; set +a
+./deploy/scripts/healthcheck.sh
+```
+
+Checa `/health` (`{"status":"UP"}`), `/custom-api/health` (`{"status":"ok"}`) e
+que COOP/COEP aparecem exatamente uma vez. Depois, no navegador: login, abrir
+o orçamento, criar/editar/excluir uma transação de teste, abrir Budget,
+Reports, Visão Familiar e Assistente; e conferir num segundo dispositivo que a
+transação aparece após o sync.
+
+De fora da VPS, isto **deve** falhar (porta não exposta):
+
+```bash
+curl -s --max-time 5 http://169.58.2.244:5006/health
+```
+
+## 7. Backup
+
+Na VPS (host em `America/Sao_Paulo`):
+
+```
+10 3 * * * cd /opt/actual-family && ./deploy/scripts/backup.sh >> /var/log/actual-backup.log 2>&1
+```
+
+Para o container por poucos segundos (consistência do SQLite), tara o volume
+para `/var/backups/actual-family/` e religa — com `trap`, religa até se o tar
+falhar. Retenção: 7 diários, 4 semanais (cópia de domingo) e 6 mensais (cópia
+do dia 01); cada classe é podada isoladamente.
+
+Na workstation:
+
+```
+10 4 * * * /caminho/para/actual-family/deploy/scripts/pull-offsite.sh >> ~/.local/state/actual-offsite.log 2>&1
+```
+
+Isso fecha a regra 3-2-1: volume de produção + `/var/backups` na VPS + cópia
+fora da VPS.
+
+## 8. Ensaio de restore (obrigatório)
+
+**A produção só é considerada pronta depois de um restore bem-sucedido.**
+
+```bash
+./deploy/scripts/restore.sh /var/backups/actual-family/actual-<data>.tar.gz
+# restaura no volume de teste 'actual-family-restore-test'
+
+IMAGE_TAG=$(git rev-parse --short HEAD) docker run --rm -it \
+  -v actual-family-restore-test:/data \
+  -p 127.0.0.1:5007:5006 \
+  -e TZ=America/Sao_Paulo \
+  "ghcr.io/pauloh-oliveira/actual-family:$IMAGE_TAG"
+```
+
+Abrir `http://127.0.0.1:5007`, entrar e confirmar que o orçamento tem as
+mesmas transações. O script recusa sobrescrever um volume com dados a menos
+que receba `--force`.
+
+E2EE do budget está **desligada** no MVP. Se for ligada, o restore passará a
+exigir a senha de criptografia — registrar isso em `CUSTOMIZATIONS.md`.

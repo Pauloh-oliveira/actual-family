@@ -1,0 +1,63 @@
+# Stack de produção do actual-family.
+#
+# Uso (na VPS, em /opt/actual-family):
+#   cp deploy/.env.example deploy/.env && chmod 600 deploy/.env   # e preencher
+#   docker compose -f deploy/docker-compose.prod.yml up -d
+#
+# A tag da imagem é sempre um SHA de commit (IMAGE_TAG). `latest` nunca é usada
+# aqui: um deploy precisa ser reproduzível.
+
+name: actual-family
+
+services:
+  actual:
+    image: ghcr.io/pauloh-oliveira/actual-family:${IMAGE_TAG}
+    # Loopback apenas. Quem publica na internet é o reverse proxy.
+    ports:
+      - '127.0.0.1:5006:5006'
+    volumes:
+      - actual-data:/data
+    environment:
+      ACTUAL_TRUSTED_PROXIES: ${TRUSTED_PROXIES}
+      TZ: America/Sao_Paulo
+    restart: unless-stopped
+    networks:
+      - family
+    # Mesmo healthcheck do compose oficial: bate em GET /health e espera
+    # {"status":"UP"}.
+    healthcheck:
+      test: ['CMD-SHELL', 'node scripts/health-check.js']
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+
+  ai-gateway:
+    build: ../custom-services/finance-ai-gateway
+    # Também loopback apenas.
+    #
+    # O plano original previa o gateway *sem* nenhuma porta publicada, falando
+    # com o proxy só pela rede interna `family`. Isso não funciona nesta VPS: o
+    # Caddy que já atende 80/443 roda com `network_mode: host`, então ele não
+    # resolve nomes de serviço do compose (`ai-gateway`) — só alcança
+    # `127.0.0.1`. Publicar em 127.0.0.1 preserva a propriedade que importava:
+    # a porta continua inalcançável de fora (loopback + ufw).
+    #
+    # Se algum dia o proxy passar a rodar dentro da rede `family`, remova este
+    # bloco `ports` e aponte o proxy para `ai-gateway:3100`.
+    ports:
+      - '127.0.0.1:3100:3100'
+    env_file:
+      - .env
+    environment:
+      TZ: America/Sao_Paulo
+    restart: unless-stopped
+    networks:
+      - family
+
+networks:
+  family:
+    driver: bridge
+
+volumes:
+  actual-data: {}

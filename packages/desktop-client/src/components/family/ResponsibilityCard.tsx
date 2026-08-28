@@ -33,11 +33,11 @@ export function ResponsibilityCard({ month }: { month: string }) {
   const rows = data ?? [];
   const totals = summarizeResponsibility(rows);
   const monthTotal =
-    totals.paulo + totals.esposa + totals.casal + totals['sem-classificacao'];
+    totals.paulo + totals.thayane + totals.casal + totals['sem-classificacao'];
 
   const labels: Record<ResponsibleKey, string> = {
     paulo: t('Paulo'),
-    esposa: t('Esposa'),
+    thayane: t('Thayane'),
     casal: t('Casal'),
     'sem-classificacao': t('Sem classificação'),
   };

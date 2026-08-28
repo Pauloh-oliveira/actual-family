@@ -1,4 +1,8 @@
-export type ResponsibleKey = 'paulo' | 'esposa' | 'casal' | 'sem-classificacao';
+export type ResponsibleKey =
+  | 'paulo'
+  | 'thayane'
+  | 'casal'
+  | 'sem-classificacao';
 
 /**
  * Tags written into a transaction's `notes` field. `sem-classificacao` is
@@ -6,13 +10,13 @@ export type ResponsibleKey = 'paulo' | 'esposa' | 'casal' | 'sem-classificacao';
  */
 export const RESPONSIBLE_TAGS = {
   paulo: 'resp-paulo',
-  esposa: 'resp-esposa',
+  thayane: 'resp-thayane',
   casal: 'resp-casal',
 } as const;
 
 export const RESPONSIBLE_KEYS: ReadonlyArray<ResponsibleKey> = [
   'paulo',
-  'esposa',
+  'thayane',
   'casal',
   'sem-classificacao',
 ];
@@ -40,16 +44,16 @@ export function classifyResponsible(
   notes: string | null | undefined,
 ): ResponsibleKey {
   const paulo = hasTag(notes, RESPONSIBLE_TAGS.paulo);
-  const esposa = hasTag(notes, RESPONSIBLE_TAGS.esposa);
+  const thayane = hasTag(notes, RESPONSIBLE_TAGS.thayane);
 
-  if (hasTag(notes, RESPONSIBLE_TAGS.casal) || (paulo && esposa)) {
+  if (hasTag(notes, RESPONSIBLE_TAGS.casal) || (paulo && thayane)) {
     return 'casal';
   }
   if (paulo) {
     return 'paulo';
   }
-  if (esposa) {
-    return 'esposa';
+  if (thayane) {
+    return 'thayane';
   }
   return 'sem-classificacao';
 }
@@ -60,7 +64,7 @@ export function summarizeResponsibility(
 ): Record<ResponsibleKey, number> {
   const totals: Record<ResponsibleKey, number> = {
     paulo: 0,
-    esposa: 0,
+    thayane: 0,
     casal: 0,
     'sem-classificacao': 0,
   };

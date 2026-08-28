@@ -10,9 +10,9 @@ describe('hasTag', () => {
   });
 
   test('matches a tag at end of string and before whitespace or #', () => {
-    expect(hasTag('#resp-esposa', 'resp-esposa')).toBe(true);
-    expect(hasTag('#resp-esposa mercado', 'resp-esposa')).toBe(true);
-    expect(hasTag('#resp-esposa#outra', 'resp-esposa')).toBe(true);
+    expect(hasTag('#resp-thayane', 'resp-thayane')).toBe(true);
+    expect(hasTag('#resp-thayane mercado', 'resp-thayane')).toBe(true);
+    expect(hasTag('#resp-thayane#outra', 'resp-thayane')).toBe(true);
   });
 
   test('does not match an escaped ## tag', () => {
@@ -33,12 +33,12 @@ describe('hasTag', () => {
 describe('classifyResponsible', () => {
   test('classifies each explicit bucket', () => {
     expect(classifyResponsible('#resp-paulo')).toBe('paulo');
-    expect(classifyResponsible('#resp-esposa')).toBe('esposa');
+    expect(classifyResponsible('#resp-thayane')).toBe('thayane');
     expect(classifyResponsible('#resp-casal')).toBe('casal');
   });
 
   test('treats both individual tags as casal', () => {
-    expect(classifyResponsible('almoço #resp-paulo #resp-esposa')).toBe(
+    expect(classifyResponsible('almoço #resp-paulo #resp-thayane')).toBe(
       'casal',
     );
   });
@@ -56,7 +56,7 @@ describe('summarizeResponsibility', () => {
   test('returns every bucket at zero for an empty month', () => {
     expect(summarizeResponsibility([])).toEqual({
       paulo: 0,
-      esposa: 0,
+      thayane: 0,
       casal: 0,
       'sem-classificacao': 0,
     });
@@ -65,13 +65,13 @@ describe('summarizeResponsibility', () => {
   test('counts a multi-tagged transaction exactly once', () => {
     expect(
       summarizeResponsibility([
-        { amount: -1000, notes: '#resp-paulo #resp-esposa' },
+        { amount: -1000, notes: '#resp-paulo #resp-thayane' },
         { amount: -2500, notes: '#resp-paulo' },
         { amount: -500, notes: null },
       ]),
     ).toEqual({
       paulo: -2500,
-      esposa: 0,
+      thayane: 0,
       casal: -1000,
       'sem-classificacao': -500,
     });

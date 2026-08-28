@@ -172,14 +172,14 @@ describe('buildAssistantContext', () => {
     respond({
       responsibility: [
         { id: 't1', amount: -1000, notes: '#resp-paulo' },
-        { id: 't2', amount: -2000, notes: '#resp-paulo #resp-esposa' },
+        { id: 't2', amount: -2000, notes: '#resp-paulo #resp-thayane' },
         { id: 't3', amount: -500, notes: null },
       ],
     });
 
     expect((await build()).responsibility).toEqual({
       paulo: -1000,
-      esposa: 0,
+      thayane: 0,
       casal: -2000,
       'sem-classificacao': -500,
     });

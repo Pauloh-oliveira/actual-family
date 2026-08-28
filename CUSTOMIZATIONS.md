@@ -59,7 +59,7 @@ Decisões:
    44×44 px; conteúdo de página termina com `paddingBottom` ≥
    `MOBILE_NAV_HEIGHT + 16` quando `isNarrowWidth`, para não ficar sob a
    bottom nav.
-8. **Tags de responsabilidade**: `#resp-paulo`, `#resp-esposa`,
+8. **Tags de responsabilidade**: `#resp-paulo`, `#resp-thayane`,
    `#resp-casal`. O quarto estado, `sem-classificacao`, é **derivado** —
    nunca gravado em nota nenhuma.
 9. **Commits**: `feat(family): …`, `feat(ai): …`, `chore(deploy): …`. Não

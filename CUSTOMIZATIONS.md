@@ -138,18 +138,35 @@ Decisões:
 ## Infra de produção e backup
 
 - **Status**: ativo
-- **Área upstream alterada**: nenhuma
+- **Área upstream alterada**: `sync-server.Dockerfile` (uma linha `COPY`)
 - **Core alterado**: não
 - **DB alterado**: não
 - **Arquivos principais**: `deploy/docker-compose.prod.yml`,
-  `deploy/.env.example`, `deploy/reverse-proxy/*`, `deploy/scripts/*`
+  `deploy/.env.example`, `deploy/reverse-proxy/*`, `deploy/scripts/*`,
+  `deploy/README.md`; upstream tocado: `sync-server.Dockerfile`
 - **Objetivo**: publicar a imagem do fork (tag imutável de SHA) sob HTTPS e
   garantir backup diário com cópia fora da VPS e restore testado.
 - **Dependências**: Docker + Compose na VPS
-- **Risco de conflito**: nenhum (diretório novo)
-- **Notas de atualização**: a imagem é construída pelo
-  `sync-server.Dockerfile` da raiz — se o upstream renomear esse arquivo,
-  ajustar `deploy/scripts` e o comando de build documentado.
-  **E2EE do budget está desligada no MVP.** Se for ligada, nada muda no
-  gateway (ele nunca lê o budget); o único impacto é o restore, que passará
-  a exigir a senha de criptografia — registrar aqui quando/se for ativada.
+- **Risco de conflito**: nenhum no diretório `deploy/`; baixo no
+  `sync-server.Dockerfile` (uma linha acrescentada).
+- **Notas de atualização**:
+  - **Bug de upstream corrigido aqui.** O estágio `deps` do
+    `sync-server.Dockerfile` copia os `package.json` workspace por workspace e
+    **esqueceu `packages/vite-plugin-peggy`**, que `packages/api` e
+    `packages/loot-core` declaram como `@actual-app/vite-plugin-peggy@workspace:*`.
+    Sem ele o `yarn install` do build falha com
+    `Workspace not found (@actual-app/vite-plugin-peggy@workspace:*)` e a
+    imagem não sai. Ao atualizar o upstream, conferir se eles já corrigiram
+    (nesse caso a nossa linha fica redundante e pode sair) e se algum
+    workspace novo com `workspace:*` precisa da mesma linha.
+  - A imagem é construída pelo `sync-server.Dockerfile` da raiz — se o
+    upstream renomeá-lo, ajustar `deploy/README.md`.
+  - **O gateway publica `127.0.0.1:3100`**, ao contrário do plano original
+    (que o queria sem porta nenhuma). Motivo: o Caddy que já atende 80/443 na
+    VPS roda em `network_mode: host` e não resolve nomes de serviço do
+    compose. Loopback preserva a propriedade que importava (inalcançável de
+    fora). Se o proxy passar a rodar dentro da rede `family`, remover o bloco
+    `ports` e apontar para `ai-gateway:3100`.
+  - **E2EE do budget está desligada no MVP.** Se for ligada, nada muda no
+    gateway (ele nunca lê o budget); o único impacto é o restore, que passará
+    a exigir a senha de criptografia — registrar aqui quando/se for ativada.

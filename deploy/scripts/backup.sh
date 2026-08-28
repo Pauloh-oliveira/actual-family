@@ -102,20 +102,27 @@ restart_actual
 
 prune() {
   local pattern="$1" keep="$2" label="$3"
-  local -a files=()
-  # Mais novo primeiro; apaga tudo além de `keep`.
-  while IFS= read -r f; do files+=("$f"); done < <(
-    find "$BACKUP_DIR" -maxdepth 1 -type f -name "$pattern" -printf '%T@ %p\n' \
-      | sort -rn | cut -d' ' -f2-
-  )
-  local total=${#files[@]}
+  local total removed
+
+  total="$(find "$BACKUP_DIR" -maxdepth 1 -type f -name "$pattern" -printf '.' | wc -c)"
+
+  # Mais novo primeiro; `tail -n +keep+1` são exatamente os excedentes.
+  # Pipeline puro de propósito: sem arrays e sem process substitution, que se
+  # comportam de formas diferentes conforme o shell que o cron usa.
+  removed=0
   if (( total > keep )); then
-    for f in "${files[@]:keep}"; do
+    while IFS= read -r f; do
+      [[ -n "$f" ]] || continue
       log "retenção $label: removendo $(basename "$f")"
       rm -f -- "$f"
-    done
+      removed=$((removed + 1))
+    done <<EOF
+$(find "$BACKUP_DIR" -maxdepth 1 -type f -name "$pattern" -printf '%T@ %p\n' \
+    | sort -rn | tail -n "+$((keep + 1))" | cut -d' ' -f2-)
+EOF
   fi
-  log "retenção $label: $(( total > keep ? keep : total )) mantida(s)"
+
+  log "retenção $label: $((total - removed)) mantida(s) de $total"
 }
 
 # `actual-<data>.tar.gz` sem sufixo: exatamente 10 caracteres de data-hora.

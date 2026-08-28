@@ -17,6 +17,11 @@ COPY packages/eslint-plugin-actual/package.json packages/eslint-plugin-actual/pa
 COPY packages/loot-core/package.json packages/loot-core/package.json
 COPY packages/sync-server/package.json packages/sync-server/package.json
 COPY packages/plugins-service/package.json packages/plugins-service/package.json
+# actual-family: upstream esqueceu este workspace. `packages/api` e
+# `packages/loot-core` declaram @actual-app/vite-plugin-peggy@workspace:*, e
+# sem o manifesto aqui o `yarn install` deste estágio falha com
+# "Workspace not found (@actual-app/vite-plugin-peggy@workspace:*)".
+COPY packages/vite-plugin-peggy/package.json packages/vite-plugin-peggy/package.json
 
 COPY ./bin/package-browser ./bin/package-browser
 

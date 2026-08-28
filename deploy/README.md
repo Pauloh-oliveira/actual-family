@@ -153,6 +153,14 @@ Na workstation:
 Isso fecha a regra 3-2-1: volume de produção + `/var/backups` na VPS + cópia
 fora da VPS.
 
+A lógica de retenção tem teste de regressão próprio, que extrai a função
+`prune()` real e a exercita com nomes sintéticos — sem docker e sem tocar em
+backup de verdade. Rode depois de qualquer mexida em `backup.sh`:
+
+```bash
+./deploy/scripts/backup-retention.test.sh
+```
+
 ## 8. Ensaio de restore (obrigatório)
 
 **A produção só é considerada pronta depois de um restore bem-sucedido.**

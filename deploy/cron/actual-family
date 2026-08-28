@@ -1,0 +1,15 @@
+# Backup diário do actual-family. Instalar na VPS como
+# /etc/cron.d/actual-family, com dono root:root e modo 644 (sem bit de
+# execução — o cron ignora arquivos executáveis em /etc/cron.d).
+#
+#   install -o root -g root -m 644 deploy/cron/actual-family /etc/cron.d/actual-family
+#
+# CRON_TZ é obrigatório aqui: o host desta VPS está em Europe/Berlin, não em
+# America/Sao_Paulo. Sem esta linha, "10 3" seria 03:10 de Berlim — de noite no
+# dia anterior no Brasil. Os containers têm TZ=America/Sao_Paulo, mas isso não
+# afeta o cron do host.
+CRON_TZ=America/Sao_Paulo
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+10 3 * * * root cd /opt/actual-family && ./deploy/scripts/backup.sh >> /var/log/actual-backup.log 2>&1

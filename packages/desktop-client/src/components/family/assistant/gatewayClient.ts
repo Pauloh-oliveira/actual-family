@@ -61,6 +61,7 @@ const CODE_BY_STATUS: Record<number, GatewayErrorCode> = {
 async function readErrorCode(response: Response): Promise<GatewayError> {
   let retryAfterSeconds: number | undefined;
   let bodyCode: string | undefined;
+  let isGatewayJson = false;
 
   try {
     const body = (await response.json()) as {
@@ -69,17 +70,27 @@ async function readErrorCode(response: Response): Promise<GatewayError> {
     };
     bodyCode = body.error;
     retryAfterSeconds = body.retryAfterSeconds;
+    isGatewayJson = true;
   } catch {
-    // A proxy or an outage can answer with something that is not JSON; the
-    // status code alone is still enough to pick a message.
+    // Not JSON, so the gateway never answered — a reverse proxy did. Its
+    // status code says nothing about the provider.
   }
 
-  const code =
-    (bodyCode as GatewayErrorCode | undefined) ??
-    CODE_BY_STATUS[response.status] ??
-    'provider_error';
+  if (bodyCode) {
+    return new GatewayError(bodyCode as GatewayErrorCode, retryAfterSeconds);
+  }
 
-  return new GatewayError(code, retryAfterSeconds);
+  // Every gateway error carries an `error` field. A response without one is
+  // an infrastructure failure: report it as `offline` rather than blaming the
+  // AI provider for something it was never asked to do.
+  if (!isGatewayJson && response.status >= 500) {
+    return new GatewayError('offline');
+  }
+
+  return new GatewayError(
+    CODE_BY_STATUS[response.status] ?? 'provider_error',
+    retryAfterSeconds,
+  );
 }
 
 export async function postChat(

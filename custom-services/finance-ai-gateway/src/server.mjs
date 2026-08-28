@@ -1,8 +1,8 @@
-import { createServer as createHttpServer } from 'node:http';
 import { randomUUID, timingSafeEqual } from 'node:crypto';
+import { createServer as createHttpServer } from 'node:http';
 
-import { chat, DEFAULT_MODEL } from './providers/opencodeGo.mjs';
 import { SYSTEM_PROMPT } from './prompt.mjs';
+import { chat, DEFAULT_MODEL } from './providers/opencodeGo.mjs';
 
 const RATE_WINDOW_MS = 60 * 60 * 1000;
 const MAX_BODY_BYTES = 1024 * 1024;
@@ -48,9 +48,7 @@ function tokenMatches(provided, expected) {
 }
 
 function isPlainObject(value) {
-  return (
-    typeof value === 'object' && value !== null && !Array.isArray(value)
-  );
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function isConversation(value) {
@@ -141,7 +139,9 @@ export function createServer() {
       return;
     }
 
-    if (!tokenMatches(req.headers['x-family-token'], process.env.AI_GATEWAY_TOKEN)) {
+    if (
+      !tokenMatches(req.headers['x-family-token'], process.env.AI_GATEWAY_TOKEN)
+    ) {
       send(401, { error: 'unauthorized' });
       return;
     }

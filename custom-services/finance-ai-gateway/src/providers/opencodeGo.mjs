@@ -17,7 +17,13 @@ function providerError(status, message) {
   return error;
 }
 
-function buildRequest({ protocol, model, systemPrompt, conversation, userContent }) {
+function buildRequest({
+  protocol,
+  model,
+  systemPrompt,
+  conversation,
+  userContent,
+}) {
   const messages = [
     ...conversation.map(m => ({ role: m.role, content: m.content })),
     { role: 'user', content: userContent },
@@ -80,7 +86,12 @@ function readUsage(protocol, payload) {
  * process can be reconfigured (and tests can drive each protocol) without a
  * restart. The API key never leaves this function.
  */
-export async function chat({ systemPrompt, conversation, userContent, signal }) {
+export async function chat({
+  systemPrompt,
+  conversation,
+  userContent,
+  signal,
+}) {
   const model = process.env.AI_MODEL || DEFAULT_MODEL;
   const protocol = process.env.AI_PROTOCOL || DEFAULT_PROTOCOL;
   const url = ENDPOINTS[protocol];
@@ -109,7 +120,10 @@ export async function chat({ systemPrompt, conversation, userContent, signal }) 
   });
 
   if (!response.ok) {
-    throw providerError(response.status, `provider responded ${response.status}`);
+    throw providerError(
+      response.status,
+      `provider responded ${response.status}`,
+    );
   }
 
   const payload = await response.json();

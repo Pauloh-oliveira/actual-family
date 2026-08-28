@@ -187,10 +187,13 @@ test('an empty provider answer answers 502 provider_error', async () => {
   process.env.AI_GATEWAY_TOKEN = 'dev';
   process.env.OPENCODE_GO_API_KEY = 'key';
   globalThis.fetch = async () =>
-    new Response(JSON.stringify({ choices: [{ message: { content: '  ' } }] }), {
-      status: 200,
-      headers: { 'content-type': 'application/json' },
-    });
+    new Response(
+      JSON.stringify({ choices: [{ message: { content: '  ' } }] }),
+      {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      },
+    );
 
   await withServer(async ({ request }) => {
     const res = await post(request);
@@ -238,7 +241,10 @@ test('the happy path returns answer, model and usage', async () => {
     assert.equal(sentAuth, 'Bearer key');
     assert.equal(sentBody.messages[0].role, 'system');
     assert.equal(sentBody.messages[1].content, 'oi');
-    assert.match(sentBody.messages[2].content, /<contexto>{"currency":"BRL"}<\/contexto>$/);
+    assert.match(
+      sentBody.messages[2].content,
+      /<contexto>{"currency":"BRL"}<\/contexto>$/,
+    );
   });
 });
 

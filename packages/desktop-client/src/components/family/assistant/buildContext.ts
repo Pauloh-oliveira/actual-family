@@ -1,3 +1,4 @@
+import { getDecimalPlaces } from '@actual-app/core/shared/currencies';
 import * as monthUtils from '@actual-app/core/shared/months';
 import type { Query } from '@actual-app/core/shared/query';
 
@@ -37,7 +38,15 @@ export type AssistantPeriod = {
 
 export type AssistantContext = {
   period: { from: string; to: string };
-  currency: string;
+  /**
+   * ISO code, or `null` when the budget has no currency configured. Never a
+   * guess: an empty string would make the model's unit-conversion rule
+   * unexecutable, and inventing a currency is worse than admitting it is
+   * unknown.
+   */
+  currency: string | null;
+  /** How many decimals the integer amounts carry (2 for BRL/USD/EUR). */
+  decimalPlaces: number;
   summary: {
     income: number;
     expenses: number;
@@ -115,6 +124,14 @@ async function categoryTotals(
   return [...merged.values()];
 }
 
+export type BuildAssistantContextOptions = {
+  period: AssistantPeriod;
+  privacyMode: PrivacyMode;
+  currencyCode: string;
+  categories: ReadonlyArray<NamedCategory>;
+  budgetType: BudgetKind;
+};
+
 /**
  * Builds the JSON the assistant sends to the gateway. Every number comes from
  * the same query builders and selectors the Visão Familiar cards use, so the
@@ -128,13 +145,7 @@ export async function buildAssistantContext({
   currencyCode,
   categories,
   budgetType,
-}: {
-  period: AssistantPeriod;
-  privacyMode: PrivacyMode;
-  currencyCode: string;
-  categories: ReadonlyArray<NamedCategory>;
-  budgetType: BudgetKind;
-}): Promise<AssistantContext> {
+}: BuildAssistantContextOptions): Promise<AssistantContext> {
   const months = monthsInPeriod(period);
   const previous = previousPeriod(period);
   const previousMonths = monthsInPeriod(previous);
@@ -180,7 +191,8 @@ export async function buildAssistantContext({
 
   const context: AssistantContext = {
     period: { from, to },
-    currency: currencyCode,
+    currency: currencyCode === '' ? null : currencyCode,
+    decimalPlaces: getDecimalPlaces(currencyCode),
     summary: {
       income,
       expenses,

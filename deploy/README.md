@@ -356,3 +356,56 @@ Se o Google ficar inacessível, volte a permitir senha sem perder os usuários:
 sed -i 's/^ACTUAL_ALLOWED_LOGIN_METHODS=.*/ACTUAL_ALLOWED_LOGIN_METHODS=openid,password/' deploy/.env
 docker compose -f deploy/docker-compose.prod.yml up -d actual
 ```
+
+---
+
+## 11. Importação de extratos bancários
+
+`deploy/scripts/import-statements.mjs` recebe um JSON já normalizado e o
+aplica no orçamento do servidor pela API oficial (`@actual-app/api`), em vez de
+reimplementar dedupe, criação de payee ou a mecânica de transferência.
+
+```bash
+yarn build:api      # obrigatório na primeira vez: o script usa o bundle de dist/
+
+ACTUAL_SERVER_URL=https://controle-financeiro.cybermesh.dev \
+ACTUAL_PASSWORD=<senha do servidor> \
+ACTUAL_SYNC_ID=<Sync ID em Settings -> Advanced> \
+node deploy/scripts/import-statements.mjs /caminho/payload.json [--dry-run]
+```
+
+`ACTUAL_SYNC_ID` é o **groupId** do arquivo (o "Sync ID" da tela de
+configurações), não o `fileId`.
+
+### Duas armadilhas que o script já trata
+
+**1. Transferência entre contas próprias.** Ao inserir um lançamento cujo payee
+tem `transfer_acct`, o Actual **cria sozinho o espelho** na outra conta e liga
+os dois por `transfer_id` (`loot-core/src/server/transactions/transfer.ts:161`).
+Portanto o script envia **apenas um lado de cada par**. Enviar os dois lados
+dobra o valor movimentado. Com o par montado corretamente, os dois lançamentos
+ficam com `payee.transfer_acct` preenchido e por isso são excluídos de receita
+e despesa pelas queries da Visão Familiar.
+
+**2. Data do saldo inicial.** `createAccount(conta, saldoInicial)` data a
+transação de saldo inicial em **hoje**, o que joga o valor dentro do mês
+corrente e infla a receita do mês. O script redata essa transação para o dia
+anterior ao primeiro lançamento do extrato.
+
+### Idempotência
+
+Rodar duas vezes não duplica nada:
+
+- lançamentos regulares vão por `importTransactions`, que casa `imported_id`
+  (o FITID do OFX; para extrato em PDF, um hash estável de data+valor+memo);
+- transferências vão por `addTransactions`, que **não** deduplica — então o
+  script consulta os `imported_id` já presentes na conta e pula os conhecidos.
+
+Ao final o script compara o saldo de cada conta com o saldo declarado no
+extrato e **sai com erro se algum divergir**.
+
+### Estado atual
+
+Importados em 3 contas: **552 lançamentos regulares + 53 transferências**
+(+53 espelhos criados pelo Actual) = 658, com os três saldos conferindo
+(`3,72` / `20,53` / `80,03`).

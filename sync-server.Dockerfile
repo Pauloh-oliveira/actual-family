@@ -33,6 +33,24 @@ WORKDIR /app
 
 COPY packages/ ./packages/
 
+# actual-family: traduções.
+#
+# `packages/desktop-client/locale` está no .gitignore deste repo — as traduções
+# vivem em actualbudget/translations e o CI oficial as clona para cá antes de
+# construir (.github/actions/setup/action.yml). Este Dockerfile não fazia isso,
+# então a imagem saía SEM nenhum idioma: `src/languages.ts` faz
+# `import.meta.glob('/locale/*.json')`, o glob vinha vazio e o app ficava preso
+# em inglês (`lng: 'en'`, `fallbackLng: false` em src/i18n.ts).
+#
+# Sem `--depth 1` isto puxaria todo o histórico de 49 idiomas.
+ARG TRANSLATIONS_REF=main
+RUN git clone --depth 1 --branch "$TRANSLATIONS_REF" \
+      https://github.com/actualbudget/translations.git \
+      packages/desktop-client/locale \
+    && rm -rf packages/desktop-client/locale/.git \
+    && packages/desktop-client/bin/remove-untranslated-languages \
+    && echo "idiomas incluídos: $(ls packages/desktop-client/locale/*.json | wc -l)"
+
 # Increase memory limit for the build process to 8GB
 ENV NODE_OPTIONS=--max_old_space_size=8192
 

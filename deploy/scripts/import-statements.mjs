@@ -28,29 +28,10 @@ import { join } from 'node:path';
 
 // A API oficial é CommonJS; `createRequire` a carrega de dentro deste ESM.
 // O import por pacote resolve a condição `default` do `exports`, que aponta
-// para `packages/api/dist/index.js`.
-//
-// Esse arquivo precisa ser o BUNDLE do vite (`yarn build:api`). Cuidado: um
-// `yarn typecheck` posterior roda `tsgo -b`, que reemite o mesmo caminho como
-// JS não-empacotado ainda importando o TypeScript de `loot-core` — e aí o
-// require falha com MODULE_NOT_FOUND apontando para um `.ts`. Em vez de
-// despejar a stack, explicamos o que fazer.
+// para o bundle em `dist/` — e não para o TypeScript de desenvolvimento.
+// Requer `yarn build:api` antes da primeira execução.
 const require = createRequire(import.meta.url);
-
-let api;
-try {
-  api = require('@actual-app/api');
-} catch (err) {
-  if (String(err?.message ?? '').includes('loot-core')) {
-    console.error(
-      'ERRO: @actual-app/api não está empacotado.\n' +
-        '      Rode `yarn build:api` e execute este script de novo.\n' +
-        '      (um `yarn typecheck` depois do build desfaz o bundle)',
-    );
-    process.exit(1);
-  }
-  throw err;
-}
+const api = require('@actual-app/api');
 
 const [payloadPath] = process.argv.slice(2).filter(a => !a.startsWith('--'));
 const DRY = process.argv.includes('--dry-run');
